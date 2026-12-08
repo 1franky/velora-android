@@ -385,6 +385,17 @@
     <string name="charts_series_power">Potencia</string>
     <string name="charts_series_cadence">Cadencia</string>
     <string name="charts_series_temperature">Temperatura</string>
+    <string name="watch_title">Grabación del reloj</string>
+    <string name="watch_span">%1$s–%2$s</string>
+    <string name="watch_complete">Completa</string>
+    <string name="watch_partial">Parcial</string>
+    <string name="watch_average_heart_rate">FC media</string>
+    <string name="watch_max_heart_rate">FC máxima</string>
+    <string name="watch_points">Puntos GPS</string>
+    <string name="watch_altitude_title">Altitud del reloj</string>
+    <string name="watch_attached_auto">Se adjuntó sola porque coincide en tiempo con esta rodada.</string>
+    <string name="watch_attached_user">La adjuntaste tú a esta rodada.</string>
+    <string name="watch_not_in_analytics">Es un respaldo: sus cifras no cambian las métricas de la actividad.</string>
     <string name="charts_unavailable">No pudimos cargar las gráficas. Intenta de nuevo en unos momentos.</string>
 
     <string name="laps_title">Vueltas</string>

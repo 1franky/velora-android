@@ -8,6 +8,7 @@ import mx.velora.android.api.models.ActivityDetail
 import mx.velora.android.api.models.ActivityLap
 import mx.velora.android.api.models.ActivityStreams
 import mx.velora.android.api.models.ActivityTrack
+import mx.velora.android.api.models.SecondaryRecording
 import mx.velora.android.api.models.StreamType
 import mx.velora.android.core.session.SessionManager
 
@@ -46,6 +47,13 @@ class ActivityDetailRepository(private val session: SessionManager) {
      */
     suspend fun track(id: UUID, zoom: Int = TRACK_ZOOM): Remote<ActivityTrack> = load { getActivityTrack(id, zoom) }
 
+    /** Grabaciones del reloj adjuntas a la rodada (ADR-032); la lista puede venir vacía. */
+    suspend fun watchRecordings(id: UUID): Remote<List<SecondaryRecording>> = load { listActivitySecondaryRecordings(id) }
+
+    /** Altitud de una grabación del reloj con su eje de tiempo y distancia; la API no entrega su posición. */
+    suspend fun watchAltitude(recordingId: UUID): Remote<ActivityStreams> =
+        load { getSecondaryRecordingStreams(recordingId, WATCH_TYPES) }
+
     private suspend fun <T : Any> load(request: suspend DefaultApi.() -> HttpResponse<T>): Remote<T> = remote(session, request)
 
     companion object {
@@ -64,6 +72,8 @@ class ActivityDetailRepository(private val session: SessionManager) {
             StreamType.LATITUDE,
             StreamType.LONGITUDE,
         ).joinToString(",") { it.value }
+
+        val WATCH_TYPES = listOf(StreamType.TIME, StreamType.DISTANCE, StreamType.ALTITUDE).joinToString(",") { it.value }
     }
 }
 

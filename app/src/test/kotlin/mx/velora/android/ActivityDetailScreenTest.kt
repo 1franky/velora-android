@@ -55,6 +55,7 @@ class ActivityDetailScreenTest {
     @Volatile private var lapsFail = false
     @Volatile private var trackHidden = false
     @Volatile private var detail = DETAIL
+    @Volatile private var watch = WATCH
 
     private val engine = MockEngine { request ->
         val json = headersOf(HttpHeaders.ContentType, "application/json")
@@ -63,6 +64,8 @@ class ActivityDetailScreenTest {
         if (offline) throw IOException("sin red")
         requests += path + "?" + request.url.encodedQuery
         when {
+            path.endsWith("/secondary-recordings") -> respond(watch, HttpStatusCode.OK, json)
+            path.startsWith("/api/v1/secondary-recordings/") && path.endsWith("/streams") -> respond(WATCH_STREAMS, HttpStatusCode.OK, json)
             path.endsWith("/streams") -> respond(STREAMS, HttpStatusCode.OK, json)
             path.endsWith("/laps") ->
                 if (lapsFail) respond("""{"status":500,"title":"x"}""", HttpStatusCode.InternalServerError, json) else respond(LAPS, HttpStatusCode.OK, json)
@@ -145,6 +148,36 @@ class ActivityDetailScreenTest {
         assertTrue(back)
         // Las posiciones se piden con las series, para el punto del mapa.
         assertTrue(requests.any { it.contains("LATITUDE") && it.contains("LONGITUDE") })
+    }
+
+    @Test
+    fun showsTheWatchRecordingWithItsAltitude() {
+        start()
+
+        waitForText("Grabación del reloj")
+        compose.onNodeWithText("07:05–07:35", useUnmergedTree = true).performScrollTo()
+        compose.onNodeWithText("Parcial", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("14.9 km", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("213 m", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("141 ppm", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("1,790", useUnmergedTree = true).assertExists()
+        // Sin desnivel negativo ni FC máxima: no se muestran como guion.
+        assertTrue(compose.onAllNodesWithText("FC máxima", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Desnivel negativo", useUnmergedTree = true).fetchSemanticsNodes().size == 1)
+        waitForText("Altitud del reloj")
+        compose.onNodeWithContentDescription("Altitud: mín. 2,240 m, máx. 2,420 m").assertExists()
+        compose.onNodeWithText("Se adjuntó sola porque coincide en tiempo con esta rodada.", substring = true, useUnmergedTree = true).assertExists()
+        // La altitud del reloj se pide sin posición.
+        assertTrue(requests.toString(), requests.any { it.contains("/secondary-recordings/") && it.endsWith("types=TIME%2CDISTANCE%2CALTITUDE") })
+    }
+
+    @Test
+    fun withoutWatchRecordingsTheSectionIsAbsent() {
+        watch = "[]"
+        start()
+
+        waitForText("Importada de un archivo FIT de 121 kB el", substring = true)
+        compose.onNodeWithText("Grabación del reloj", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -237,6 +270,16 @@ class ActivityDetailScreenTest {
             {"sampleCount":4,"streams":{"TIME":[0,1000,2000,3000],"DISTANCE":[0,1000,2000,3000],
              "ALTITUDE":[2300,2350,null,2450],"HEART_RATE":[120,140,150,160],
              "LATITUDE":[null,19.3,null,19.5],"LONGITUDE":[null,-99.2,null,-99.0]}}"""
+
+        const val WATCH = """
+            [{"id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","source":"WATCH","clientRecordingId":"1e2a3b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+              "status":"ATTACHED","activityId":"6f1c3c62-5a0e-4a4e-9a51-0b2c8f8d2f10","attachedBy":"AUTO","completeness":"PARTIAL",
+              "startedAt":"2026-11-10T13:05:30Z","endedAt":"2026-11-10T13:35:30Z","elapsedTimeSeconds":1800,
+              "distanceMeters":14870,"elevationGainMeters":212.6,"elevationLossMeters":null,"pointCount":1790,
+              "averageHeartRateBpm":141,"maxHeartRateBpm":null,"receivedAt":"2026-11-10T14:00:00Z"}]"""
+
+        const val WATCH_STREAMS = """
+            {"sampleCount":3,"streams":{"TIME":[0,10000,20000],"DISTANCE":[0,82.5,165],"ALTITUDE":[2240,2330,2420]}}"""
 
         const val LAPS = """
             {"items":[{"lapNumber":1,"startedAt":null,"elapsedTimeSeconds":4800,"timerTimeSeconds":4500,"distanceMeters":30000,
