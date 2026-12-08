@@ -47,6 +47,7 @@ import mx.velora.android.api.models.ActivityDetailOriginalFile
 import mx.velora.android.api.models.ActivityLap
 import mx.velora.android.api.models.ActivityTrack
 import mx.velora.android.api.models.MetricSource
+import mx.velora.android.api.models.SecondaryRecording
 import mx.velora.android.core.data.RefreshResult
 import mx.velora.android.core.data.Remote
 import mx.velora.android.core.designsystem.LocalVeloraColors
@@ -90,6 +91,7 @@ fun ActivityDetailScreen(
                 SectionView(state.charts, R.string.charts_unavailable) { ActivityCharts(it, onPosition = { p -> position = p }) }
                 SectionView(state.laps, R.string.laps_unavailable) { Laps(it) }
                 SectionView(state.climbs, R.string.climbs_unavailable) { Climbs(it) }
+                SectionView(state.watch, R.string.charts_unavailable) { Watch(it, detail.value.timeZone) }
                 Source(detail.value)
             }
         }
@@ -321,6 +323,67 @@ private fun Climbs(data: ActivityClimbs) {
             }
         }
         Text(stringResource(R.string.climbs_rule), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Grabaciones del reloj adjuntas (ADR-032): el respaldo que grabó el reloj con su propio GPS, como en la web. Solo las
+ * métricas que trae; si tiene altitud, su gráfica con su propio eje. Sus cifras no entran en la analítica.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Watch(recordings: List<WatchRecording>, timeZone: String) {
+    val bpmTemplate = stringResource(R.string.detail_bpm)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.watch_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        recordings.forEach { (recording, altitude) ->
+            OutlinedPanel {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            stringResource(
+                                R.string.watch_span,
+                                Formats.time(recording.startedAt, timeZone),
+                                Formats.time(recording.endedAt, timeZone),
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            stringResource(
+                                if (recording.completeness == SecondaryRecording.Completeness.PARTIAL) R.string.watch_partial else R.string.watch_complete,
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (recording.completeness == SecondaryRecording.Completeness.PARTIAL) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                    // Solo las métricas presentes: una que no trae la grabación no se muestra como guion.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        recording.distanceMeters?.let { Small(R.string.detail_distance, Formats.distance(it)) }
+                        Small(R.string.detail_elapsed_time, Formats.duration(recording.elapsedTimeSeconds.toLong()))
+                        recording.elevationGainMeters?.let { Small(R.string.detail_elevation_gain, Formats.elevation(it)) }
+                        recording.elevationLossMeters?.let { Small(R.string.detail_elevation_loss, Formats.elevation(it)) }
+                        recording.averageHeartRateBpm?.let { Small(R.string.watch_average_heart_rate, bpmTemplate.format(Formats.count(it))) }
+                        recording.maxHeartRateBpm?.let { Small(R.string.watch_max_heart_rate, bpmTemplate.format(Formats.count(it))) }
+                        Small(R.string.watch_points, Formats.count(recording.pointCount))
+                    }
+                    altitude?.let {
+                        ActivityCharts(it, title = R.string.watch_altitude_title, titleStyle = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(
+                        stringResource(
+                            if (recording.attachedBy == SecondaryRecording.AttachedBy.USER) R.string.watch_attached_user else R.string.watch_attached_auto,
+                        ) + " " + stringResource(R.string.watch_not_in_analytics),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
     }
 }
 

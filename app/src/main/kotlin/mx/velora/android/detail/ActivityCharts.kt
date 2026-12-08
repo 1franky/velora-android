@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import mx.velora.android.R
@@ -58,7 +59,12 @@ private enum class Axis(@StringRes val label: Int) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ActivityCharts(data: PreparedSeries, onPosition: (LngLat?) -> Unit = {}) {
+fun ActivityCharts(
+    data: PreparedSeries,
+    onPosition: (LngLat?) -> Unit = {},
+    @StringRes title: Int = R.string.charts_title,
+    titleStyle: TextStyle = MaterialTheme.typography.titleLarge,
+) {
     val axes = listOfNotNull(Axis.DISTANCE.takeIf { data.distanceKm != null }, Axis.TIME.takeIf { data.elapsedSeconds != null })
     var axis by rememberSaveable { mutableStateOf(axes.first()) }
     var index by remember { mutableStateOf<Int?>(null) }
@@ -72,7 +78,7 @@ fun ActivityCharts(data: PreparedSeries, onPosition: (LngLat?) -> Unit = {}) {
     val xMax = (finiteX.maxOrNull() ?: 1.0).let { if (it == xMin) xMin + 1 else it }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.charts_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text(stringResource(title), style = titleStyle, modifier = Modifier.semantics { heading() })
         if (axes.size > 1) {
             val label = stringResource(R.string.charts_axis)
             SingleChoiceSegmentedButtonRow(modifier = Modifier.semantics { paneTitle = label }) {
